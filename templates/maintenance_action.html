@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Maintenance Actions | MAIP</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/maintenance_action.css') }}">
+
+
+  <style>
+    .ma-generated-panel{margin:18px 0;padding:16px;border:1px solid #dbe3ed;border-radius:14px;background:#f8fafc}
+    .ma-generated-head{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:10px}
+    .ma-generated-state{font-size:.82rem;color:#526276}
+    .ma-generated-json{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px;font-size:.86rem;line-height:1.5}
+    .ma-generated-error{color:#b42318;font-size:.88rem}
+    .ma-generate-btn{margin:8px 0}
+  
+    /* Human-readable stage response renderer */
+    .ma-human-response{display:grid;gap:12px;color:#263244}
+    .ma-response-empty{margin:0;padding:14px;border:1px dashed #d6dee8;border-radius:10px;color:#778397;background:#fff;font-size:.9rem}
+    .ma-response-section{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:15px;min-width:0}
+    .ma-response-section h3{font-size:.9rem;margin:0 0 10px;color:#253247}
+    .ma-response-section p{font-size:.9rem;line-height:1.65;margin:0;color:#4c5a6d;overflow-wrap:anywhere}
+    .ma-response-list{margin:0;padding-left:20px;display:grid;gap:8px;color:#4c5a6d;font-size:.88rem;line-height:1.6}
+    .ma-response-list li{padding-left:2px;overflow-wrap:anywhere}
+    .ma-response-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .ma-response-kv{padding:12px;border:1px solid #e7ebf1;border-radius:10px;background:#fbfcfe;min-width:0}
+    .ma-response-kv label{display:block;color:#8a95a5;font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;font-weight:800;margin-bottom:6px}
+    .ma-response-kv div{font-size:.88rem;line-height:1.55;color:#344256;overflow-wrap:anywhere}
+    .ma-response-card{border:1px solid #e3e8ef;border-radius:11px;padding:13px;background:#fff}
+    .ma-response-card h4{font-size:.88rem;margin:0 0 8px;color:#263449}
+    .ma-response-card p{margin:6px 0 0;font-size:.84rem;line-height:1.6;color:#59677a;overflow-wrap:anywhere}
+    .ma-response-badge{display:inline-flex;align-items:center;border-radius:999px;padding:5px 9px;background:#edf2f7;color:#526174;font-size:.72rem;font-weight:800;letter-spacing:.02em}
+    .ma-response-badge.critical,.ma-response-badge.high{background:#fff0f0;color:#a33d43}
+    .ma-response-badge.medium{background:#fff5e5;color:#93631d}
+    .ma-response-badge.low{background:#eaf6ef;color:#26734f}
+    .ma-response-cards{display:grid;gap:10px}
+    .ma-response-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+    .ma-response-label{font-size:.72rem;color:#8b96a5;text-transform:uppercase;letter-spacing:.07em;font-weight:800;margin-bottom:5px}
+    @media(max-width:620px){.ma-response-grid{grid-template-columns:1fr}.ma-generated-head{align-items:flex-start;flex-direction:column}}
+
+  
+    .ma-incident-list{display:grid;gap:12px;margin:22px 0}
+    .ma-incident-list-card{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:20px 22px;border:1px solid #e2e8f0;border-radius:14px;background:#fff;box-shadow:0 4px 14px rgba(15,23,42,.035)}
+    .ma-incident-list-card h2{margin:4px 0 6px;font-size:1.08rem;color:#263449}
+    .ma-incident-list-card .ma-subtitle{margin:0;font-size:.88rem}
+    .ma-incident-list-card .ma-kicker{margin:0;font-size:.72rem;font-weight:800;letter-spacing:.08em;color:#8793a4}
+    .ma-empty-state{margin:22px 0;padding:28px;border:1px dashed #d5deea;border-radius:14px;background:#fff;color:#526276}
+    .ma-empty-state h2{margin:0 0 8px;color:#263449}
+    .ma-empty-state p{margin:0;line-height:1.6}
+    @media(max-width:620px){.ma-incident-list-card{align-items:flex-start;flex-direction:column}}
+</style>
+
+<style>
+.ma-incident-picker{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:18px 0;padding:16px 20px;border:1px solid #e2e8f0;border-radius:14px;background:#fff}
+.ma-incident-picker label{font-weight:700}.ma-incident-picker select{min-width:min(520px,100%);max-width:100%;padding:11px 14px;border:1px solid #cbd5e1;border-radius:10px;background:white;color:#172033}
+.ma-section[data-stage]{display:none}.ma-section[data-stage].ma-current{display:block}
+.ma-card-navigation{display:flex;justify-content:flex-end;margin-top:16px}
+.ma-next-btn:disabled{opacity:.45;cursor:not-allowed}
+</style></head>
+<body>
+  <div class="dashboard-page">
+    <header class="dashboard-header">
+      <h1>Manufacturing <span class="ai-highlight">Asset</span> Intelligence Platform</h1>
+      <div class="session-info">
+        <span>{{ session.get('username', 'User') }}</span>
+        <span class="role-pill">{{ session.get('role', '')|title }}</span>
+        <a href="{{ url_for('logout') }}">Logout</a>
+      </div>
+    </header>
+    <nav class="dashboard-nav" aria-label="Main navigation">
+      <a class="nav-link" href="{{ url_for('dashboard') }}">Overview</a>
+      <a class="nav-link" href="{{ url_for('asset_portfolio') }}">Asset Portfolio</a>
+      <a class="nav-link" href="{{ url_for('visual_inspection') }}">Visual Inspection</a>
+      <a class="nav-link" href="{{ url_for('ai_investigation') }}">AI Investigation</a>
+      <a class="nav-link active" href="{{ url_for('maintenance_actions') }}">Maintenance Actions</a>
+      {% if session.get('role')|lower == 'admin' %}<a class="nav-link" href="{{ url_for('admin_portal') }}">Administrator Portal</a>{% endif %}
+    </nav>
+
+  {# Expected optional context: incident, maintenance_plan (or report), workflow_state.
+     This template deliberately does not assume DB columns or API endpoint names. #}
+  {% set plan = maintenance_plan|default(report|default({}, true), true) %}
+  {% set incident_data = incident|default({}, true) %}
+  {% set assessment = plan.get('overall_assessment', {}) if plan is mapping else {} %}
+  <main class="ma-page" data-incident-id="{{ incident_id or incident_data.get('incident_id', plan.get('incident_id','') if plan is mapping else '') }}" data-investigation-id="{{ investigation_id or plan.get('investigation_id','') }}" data-generate-url="{{ url_for('maintenance_generate_stage') }}" data-accept-url="{{ url_for('maintenance_stage_decision') }}" data-stage-results="{{ stage_results|default({}, true)|tojson }}" data-accepted-stages="{{ accepted_stages|default([], true)|tojson }}"> 
+    {% if incident_list_mode %}
+      <section class="ma-hero ma-incident-list-hero">
+        <div class="ma-hero-row">
+          <div>
+            <p class="ma-eyebrow">MAIP / CONDITION-BASED MAINTENANCE</p>
+            <h1>Maintenance intelligence</h1>
+            <p class="ma-subtitle">Select an incident to open its five-stage maintenance review.</p>
+          </div>
+          <span class="ma-status">Incident selection</span>
+        </div>
+      </section>
+      {% if incidents %}
+        <section class="ma-incident-list" aria-label="Available incidents">
+          {% for inc in incidents %}
+            <article class="ma-incident-list-card">
+              <div class="ma-incident-list-card-main">
+                <p class="ma-kicker">INCIDENT · {{ inc.incident_id }}</p>
+                <h2>{{ inc.defect_type|default('Finding not specified', true) }}</h2>
+                <p class="ma-subtitle">Asset {{ inc.asset_id|default('N/A', true) }}{% if inc.investigation_id %} · Investigation {{ inc.investigation_id }}{% endif %}</p>
+              </div>
+              <a class="ma-btn" href="{{ url_for('maintenance_actions', incident_id=inc.incident_id, investigation_id=inc.investigation_id) if inc.investigation_id else url_for('maintenance_actions', incident_id=inc.incident_id) }}">Open review →</a>
+            </article>
+          {% endfor %}
+        </section>
+      {% else %}
+        <section class="ma-empty-state">
+          <h2>No incidents available</h2>
+          <p>No incidents were found in the incident repository. Once an incident is recorded, it will appear here for maintenance review.</p>
+        </section>
+      {% endif %}
+    {% else %}
+      <a class="ma-btn" href="{{ url_for('maintenance_actions') }}">All incidents</a>
+    <header class="ma-hero">
+      <div class="ma-hero-row">
+        <div>
+          <p class="ma-eyebrow">MAIP / CONDITION-BASED MAINTENANCE</p>
+          <h1>Maintenance intelligence</h1>
+          <p class="ma-subtitle">A guided review of the incident, its potential impact on equipment health, and the maintenance decisions needed to protect asset reliability.</p>
+          <div class="ma-incident-meta">
+            <span class="ma-chip">Incident <strong>{{ incident_data.get('incident_id', plan.get('incident_id','Not selected') if plan is mapping else 'Not selected') }}</strong></span>
+            <span class="ma-chip">Asset <strong>{{ incident_data.get('asset_id', incident_data.get('asset_name','Not specified')) }}</strong></span>
+            <span class="ma-chip"><span class="ma-chip-dot"></span> Severity <strong>{{ assessment.get('severity','Unknown') }}</strong></span>
+          </div>
+        </div>
+        <span class="ma-status" id="maOverallStatus">Guided review · Not yet accepted</span>
+      </div>
+    </header>
+
+    {% if incidents is defined %}
+    <section class="ma-incident-picker" aria-label="Select incident">
+      <label for="maIncidentSelect">Incident case</label>
+      <select id="maIncidentSelect">
+        <option value="">-- Choose incident --</option>
+        {% for inc in incidents %}
+        <option value="{{ url_for('maintenance_actions', incident_id=inc.incident_id, investigation_id=inc.investigation_id) if inc.investigation_id else url_for('maintenance_actions', incident_id=inc.incident_id) }}"
+          {% if incident_id == inc.incident_id %}selected{% endif %}>
+          {{ inc.incident_id }} · Asset {{ inc.asset_id|default('N/A',true) }} · {{ inc.defect_type|default('Finding not specified',true) }}
+        </option>
+        {% endfor %}
+      </select>
+      {% if incident_list_mode %}<p class="ma-section-intro">Select an incident to begin its five-stage preventive maintenance review.</p>{% endif %}
+    </section>
+    {% endif %}
+
+    <div class="ma-progress" aria-label="Workflow progress">
+      <div class="ma-progress-track"><div class="ma-progress-fill" id="maProgressFill"></div></div>
+      <span class="ma-progress-label" id="maProgressLabel">0 of 5 stages accepted</span>
+    </div>
+    <section id="maCompletionPanel" class="ma-generated-panel" hidden role="status" aria-live="polite">
+      <div class="ma-generated-head"><strong>Maintenance review completed</strong><span class="ma-generated-state">5/5 stages accepted</span></div>
+      <p>All five review stages have been accepted. This completes the review workflow; it does not authorize maintenance work or confirm that the physical intervention has been completed.</p>
+      <a class="ma-btn" href="{{ url_for('maintenance_actions') }}">Return to incident list</a>
+    </section>
+
+    <div class="ma-layout">
+      <div class="ma-main">
+        <section class="ma-section ma-current" data-stage="1" id="maStage1">
+          <div class="ma-section-head"><span class="ma-step-no">01</span><div><p class="ma-kicker">OBSERVE</p><h2>Understand the incident</h2><p class="ma-section-intro">Start with what the inspection actually detected—not assumptions about why it happened.</p></div></div>
+          <div class="ma-summary-grid">
+            <div class="ma-mini"><label>Detected abnormality</label><strong>{{ incident_data.get('defect_type', incident_data.get('defect_summary','See investigation findings')) }}</strong></div>
+            <div class="ma-mini"><label>Assessment confidence</label><strong>{{ assessment.get('confidence','Not provided')|title }}</strong></div>
+            <div class="ma-mini"><label>Evidence status</label><strong>{{ 'Traceable report available' if plan and plan.get('evidence_traceability') else 'Evidence references not surfaced' }}</strong></div>
+          </div>
+          <div class="ma-copy" style="margin-top:18px"><p>{{ plan.get("executive_summary", "The structured stage response below is generated from this incident\'s persisted investigation evidence.") }}</p></div>
+          {% if plan.get('findings') %}<div class="ma-cause-list">{% for finding in plan.get('findings',[]) %}<article class="ma-cause"><div class="ma-cause-top"><h3>{{ finding.get('finding_id','Finding') }} · {{ finding.get('finding','') }}</h3><span class="ma-confidence {{ finding.get('confidence','low')|lower }}">{{ finding.get('confidence','Unknown')|title }} confidence</span></div><div class="ma-tags"><span class="ma-tag">{{ finding.get('classification','unclassified')|replace('_',' ')|title }}</span>{% if finding.get('source_agent') %}<span class="ma-tag">{{ finding.get('source_agent') }}</span>{% endif %}</div></article>{% endfor %}</div>{% endif %}
+          
+          <div class="ma-generated-panel" data-generated-panel="1">
+            <div class="ma-generated-head"><strong>Structured AI response</strong><span class="ma-generated-state" id="maStageState1">Not generated</span></div>
+            <div class="ma-human-response" id="maStageResponse1" aria-live="polite"><p class="ma-response-empty">No response generated yet. Generate this stage analysis when ready.</p></div>
+            <button class="ma-btn ma-generate-btn" type="button" data-generate="1">Generate structured response</button>
+            <p class="ma-generated-error" id="maStageError1" role="alert"></p>
+          </div>
+<div class="ma-accept-row"><span>Does this summary accurately represent the available evidence?</span><button class="ma-btn" type="button" data-accept="1">Accept incident summary <span aria-hidden="true">→</span></button></div><div class="ma-feedback" id="maFeedback1" role="status">Stage accepted and persisted. Stage 2 is available.</div>
+        <div class="ma-card-navigation">
+          <button type="button" class="ma-btn ma-next-btn" data-next="1" >Next stage →</button>
+        </div>
+        </section>
+
+        <section class="ma-section ma-locked" data-stage="2" id="maStage2" aria-disabled="true">
+          <div class="ma-section-head"><span class="ma-step-no">02</span><div><p class="ma-kicker">INTERPRET</p><h2>Assess equipment health</h2><p class="ma-section-intro">Understand the possible functional and reliability implications of the observed condition.</p></div></div>
+          <div class="ma-content"><div class="ma-copy"><strong>Overall assessment</strong><p>{{ assessment.get('rationale','Use the structured equipment-health response below; distinguish evidence-backed impact from inferred risk.') }}</p></div><div class="ma-summary-grid"><div class="ma-mini"><label>Severity</label><strong>{{ assessment.get('severity','Unknown') }}</strong></div><div class="ma-mini"><label>Confidence</label><strong>{{ assessment.get('confidence','Low')|title }}</strong></div><div class="ma-mini"><label>Health score</label><strong>Not calculated</strong></div></div></div>
+          
+          <div class="ma-generated-panel" data-generated-panel="2">
+            <div class="ma-generated-head"><strong>Structured AI response</strong><span class="ma-generated-state" id="maStageState2">Not generated</span></div>
+            <div class="ma-human-response" id="maStageResponse2" aria-live="polite"><p class="ma-response-empty">No response generated yet. Generate this stage analysis when ready.</p></div>
+            <button class="ma-btn ma-generate-btn" type="button" data-generate="2">Generate structured response</button>
+            <p class="ma-generated-error" id="maStageError2" role="alert"></p>
+          </div>
+<div class="ma-accept-row"><span>Do you accept this interpretation for maintenance planning?</span><button class="ma-btn" type="button" data-accept="2" disabled>Accept assessment →</button></div><div class="ma-feedback" id="maFeedback2" role="status">Assessment accepted.</div>
+        <div class="ma-card-navigation">
+          <button type="button" class="ma-btn ma-next-btn" data-next="2" >Next stage →</button>
+        </div>
+        </section>
+
+        <section class="ma-section ma-locked" data-stage="3" id="maStage3" aria-disabled="true">
+          <div class="ma-section-head"><span class="ma-step-no">03</span><div><p class="ma-kicker">INVESTIGATE</p><h2>Explore probable causes</h2><p class="ma-section-intro">Review hypotheses with their evidence, gaps, and validation needs. Acceptance is a review decision—not proof of root cause.</p></div></div>
+          <div class="ma-content">
+            {% if plan.get('probable_causes') %}<div class="ma-cause-list">{% for cause in plan.get('probable_causes',[]) %}<article class="ma-cause"><div class="ma-cause-top"><h3>{{ cause.get('cause_id','Hypothesis') }}</h3><span class="ma-confidence {{ cause.get('confidence','low')|lower }}">{{ cause.get('confidence','Unknown')|title }} confidence</span></div><div class="ma-copy">{{ cause.get('cause','') }}</div>{% if cause.get('supporting_evidence') %}<p><strong>Supporting evidence</strong> · {{ cause.get('supporting_evidence')|join('; ') }}</p>{% endif %}{% if cause.get('contradicting_or_missing_evidence') %}<p><strong>Evidence gaps</strong> · {{ cause.get('contradicting_or_missing_evidence')|join('; ') }}</p>{% endif %}{% if cause.get('validation_needed') %}<p><strong>Validation needed</strong> · {{ cause.get('validation_needed')|join('; ') }}</p>{% endif %}<div class="ma-tags"><span class="ma-tag">Hypothesis · not confirmed</span></div></article>{% endfor %}</div>{% else %}<div class="ma-empty">No probable causes were supplied in the persisted report.</div>{% endif %}
+          </div>
+          <div class="ma-generated-panel" data-generated-panel="3">
+            <div class="ma-generated-head"><strong>Structured AI response</strong><span class="ma-generated-state" id="maStageState3">Not generated</span></div>
+            <div class="ma-human-response" id="maStageResponse3" aria-live="polite"><p class="ma-response-empty">No response generated yet. Generate this stage analysis when ready.</p></div>
+            <button class="ma-btn ma-generate-btn" type="button" data-generate="3">Generate structured response</button>
+            <p class="ma-generated-error" id="maStageError3" role="alert"></p>
+          </div>
+<div class="ma-accept-row"><span>Have you reviewed the available cause hypotheses?</span><button class="ma-btn" type="button" data-accept="3" disabled>Accept cause review →</button></div><div class="ma-feedback" id="maFeedback3" role="status">Cause review accepted. This does not mark hypotheses as confirmed.</div>
+        <div class="ma-card-navigation">
+          <button type="button" class="ma-btn ma-next-btn" data-next="3" >Next stage →</button>
+        </div>
+        </section>
+
+        <section class="ma-section ma-locked" data-stage="4" id="maStage4" aria-disabled="true">
+          <div class="ma-section-head"><span class="ma-step-no">04</span><div><p class="ma-kicker">DECIDE</p><h2>Recommended maintenance</h2><p class="ma-section-intro">Review proposed interventions, rationale, linked causes, precautions, and completion criteria.</p></div></div>
+          <div class="ma-content">
+            {% if plan.get('maintenance_action_plan') %}<div class="ma-action-list">{% for action in plan.get('maintenance_action_plan',[]) %}<article class="ma-action"><div class="ma-action-top"><div><p class="ma-kicker">{{ action.get('action_id','Maintenance action') }} · {{ action.get('action_type','action')|title }}</p><h3>{{ action.get('recommended_action','Recommended action not supplied') }}</h3></div><span class="ma-priority">{{ action.get('priority','Unknown') }} priority</span></div><p>{{ action.get('rationale','No rationale supplied.') }}</p><div class="ma-action-details"><div class="ma-detail"><label>Safety precautions</label><div>{{ action.get('safety_precautions',[])|join(' · ') or 'Refer to applicable site procedure' }}</div></div><div class="ma-detail"><label>Completion criteria</label><div>{{ action.get('completion_criteria','Not specified') }}</div></div></div>{% if action.get('linked_cause_ids') %}<div class="ma-tags"><span class="ma-tag">Linked causes: {{ action.get('linked_cause_ids')|join(', ') }}</span></div>{% endif %}</article>{% endfor %}</div>{% else %}<div class="ma-empty">No validated maintenance recommendations are present. Route the incident for qualified human review; do not infer an intervention.</div>{% endif %}
+          </div>
+          <div class="ma-generated-panel" data-generated-panel="4">
+            <div class="ma-generated-head"><strong>Structured AI response</strong><span class="ma-generated-state" id="maStageState4">Not generated</span></div>
+            <div class="ma-human-response" id="maStageResponse4" aria-live="polite"><p class="ma-response-empty">No response generated yet. Generate this stage analysis when ready.</p></div>
+            <button class="ma-btn ma-generate-btn" type="button" data-generate="4">Generate structured response</button>
+            <p class="ma-generated-error" id="maStageError4" role="alert"></p>
+          </div>
+<div class="ma-accept-row"><span>Do you accept these recommendations for approval consideration?</span><button class="ma-btn" type="button" data-accept="4" disabled>Accept recommendations →</button></div><div class="ma-feedback" id="maFeedback4" role="status">Recommendations accepted for consideration. This is not work-order approval.</div>
+        <div class="ma-card-navigation">
+          <button type="button" class="ma-btn ma-next-btn" data-next="4" >Next stage →</button>
+        </div>
+        </section>
+
+        <section class="ma-section ma-locked" data-stage="5" id="maStage5" aria-disabled="true">
+          <div class="ma-section-head"><span class="ma-step-no">05</span><div><p class="ma-kicker">VALIDATE</p><h2>Verify the maintenance outcome</h2><p class="ma-section-intro">Define how the condition and function should be checked after the approved intervention.</p></div></div>
+          <div class="ma-content">{% if plan.get('verification_plan') %}<div class="ma-verify-list">{% for verification in plan.get('verification_plan',[]) %}<article class="ma-verify"><h3>{{ verification.get('verification_id','Verification') }}</h3><p><strong>Method</strong> · {{ verification.get('verification_method','Not specified') }}</p><p><strong>Success criteria</strong> · {{ verification.get('success_criteria','Not specified') }}</p><p><strong>Evidence to capture</strong> · {{ verification.get('evidence_to_capture',[])|join(' · ') or 'Not specified' }}</p></article>{% endfor %}</div>{% else %}<div class="ma-empty">Verification criteria were not provided in the report. A qualified reviewer should define suitable checks before work begins.</div>{% endif %}</div>
+          
+          <div class="ma-generated-panel" data-generated-panel="5">
+            <div class="ma-generated-head"><strong>Structured AI response</strong><span class="ma-generated-state" id="maStageState5">Not generated</span></div>
+            <div class="ma-human-response" id="maStageResponse5" aria-live="polite"><p class="ma-response-empty">No response generated yet. Generate this stage analysis when ready.</p></div>
+            <button class="ma-btn ma-generate-btn" type="button" data-generate="5">Generate structured response</button>
+            <p class="ma-generated-error" id="maStageError5" role="alert"></p>
+          </div>
+<div class="ma-accept-row"><span>Is the proposed verification approach adequate?</span><button class="ma-btn" type="button" data-accept="5" disabled>Accept verification →</button></div><div class="ma-feedback" id="maFeedback5" role="status">Review journey complete. Stage acceptance and generated response are persisted in SQLite.</div>
+        <div class="ma-card-navigation">
+          <button type="button" class="ma-btn ma-next-btn" data-next="5" disabled>Complete review</button>
+        </div>
+        </section>
+
+        {% if plan.get('limitations') %}<section class="ma-section"><div class="ma-section-head"><span class="ma-step-no">!</span><div><p class="ma-kicker">TRANSPARENCY</p><h2>Evidence gaps & limitations</h2><p class="ma-section-intro">Information the investigation could not establish or validate.</p></div></div><ul class="ma-copy">{% for limitation in plan.get('limitations',[]) %}<li>{% if limitation is mapping %}{{ limitation.get('details',limitation.get('type','Limitation')) }}{% else %}{{ limitation }}{% endif %}</li>{% endfor %}</ul></section>{% endif %}
+      </div>
+
+      <aside class="ma-side">
+        <section class="ma-side-card"><h3>Your incident journey</h3><div class="ma-journey" id="maJourney">{% for label in ['Incident understanding','Equipment health','Cause investigation','Maintenance decision','Verification'] %}<div class="ma-journey-item{% if loop.first %} active{% endif %}" data-journey="{{ loop.index }}"><span class="ma-journey-icon">{{ '%02d'|format(loop.index) }}</span><div class="ma-journey-copy"><strong>{{ label }}</strong><small>{% if loop.first %}Review observed evidence{% elif loop.index==2 %}Interpret possible impact{% elif loop.index==3 %}Explore hypotheses{% elif loop.index==4 %}Evaluate interventions{% else %}Define success criteria{% endif %}</small></div></div>{% endfor %}</div></section>
+        <section class="ma-side-card"><h3>Decision integrity</h3><div class="ma-note">AI recommendations are advisory. Acceptance records a user's review decision; it does not confirm a physical root cause, authorize hazardous work, or mark maintenance as completed.</div></section>
+        <section class="ma-side-card"><h3>Source</h3><div class="ma-note">This view renders the persisted Investigation Reporting Agent JSON. Interactive accept controls in this template are client-side prototype behavior until connected to authenticated Flask endpoints and durable decision storage.</div></section>
+      </aside>
+    </div>
+      {% endif %}
+</main>
+  </div><!-- /.dashboard-page -->
+
+  <script>
+    (() => {
+      const root=document.querySelector(".ma-page"); if(!root)return;
+      const incidentSelect=document.getElementById("maIncidentSelect");
+      if(incidentSelect)incidentSelect.addEventListener("change",()=>{if(incidentSelect.value)window.location.href=incidentSelect.value;});
+      const incidentId=root.dataset.incidentId, investigationId=root.dataset.investigationId;
+      const generateUrl=root.dataset.generateUrl, acceptUrl=root.dataset.acceptUrl;
+      let responses={}, accepted=new Set();
+      try{responses=JSON.parse(root.dataset.stageResults||"{}");}catch(_){}
+      try{accepted=new Set(JSON.parse(root.dataset.acceptedStages||"[]").map(Number));}catch(_){}
+      const stages=[...document.querySelectorAll("[data-stage]")],journey=[...document.querySelectorAll("[data-journey]")];
+      const fill=document.getElementById("maProgressFill"),label=document.getElementById("maProgressLabel"),status=document.getElementById("maOverallStatus");
+
+      const stageTitles={
+        incident_summary:"Incident summary", observed_abnormalities:"Observed abnormalities",
+        evidence_refs:"Evidence references", evidence_gaps:"Evidence gaps",
+        severity:"Severity", confidence:"Confidence", functional_implications:"Functional implications",
+        reliability_implications:"Reliability implications", rationale:"Assessment rationale", uncertainties:"Uncertainties",
+        hypotheses:"Root-cause hypotheses", evidence_support:"Supporting evidence", evidence_against_or_missing:"Evidence against / missing",
+        diagnostic_checks:"Diagnostic checks", caution:"Important caution",
+        recommended_interventions:"Recommended interventions", priority_basis:"Priority rationale",
+        safety_controls:"Safety controls", approval_requirements:"Approval requirements", do_not_proceed_if:"Do not proceed if",
+        preventive_plan:"Preventive maintenance plan", verification_checks:"Verification checks", success_criteria:"Success criteria",
+        monitoring_recommendations:"Monitoring recommendations", limitations:"Limitations"
+      };
+      const humanize=(key)=>stageTitles[key]||String(key).replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
+      const clear=(node)=>{while(node.firstChild)node.removeChild(node.firstChild);};
+      const node=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined&&text!==null)el.textContent=String(text);return el;};
+      function addSection(parent,title){
+        const section=node("section","ma-response-section");
+        section.appendChild(node("h3","",title));
+        parent.appendChild(section);return section;
+      }
+      function addList(parent,title,items){
+        if(!Array.isArray(items)||!items.length)return;
+        const section=addSection(parent,title),ul=node("ul","ma-response-list");
+        items.forEach(item=>{
+          const li=node("li","");
+          if(item&&typeof item==="object")li.textContent=Object.entries(item).map(([k,v])=>`${humanize(k)}: ${formatValue(v)}`).join(" · ");
+          else li.textContent=String(item);
+          ul.appendChild(li);
+        });
+        section.appendChild(ul);
+      }
+      function formatValue(value){
+        if(value===null||value===undefined)return "Not specified";
+        if(Array.isArray(value))return value.map(formatValue).join("; ");
+        if(typeof value==="object")return Object.entries(value).map(([k,v])=>`${humanize(k)}: ${formatValue(v)}`).join(" · ");
+        return String(value);
+      }
+      function addScalar(parent,key,value){
+        if(value===null||value===undefined||value==="")return;
+        const box=node("div","ma-response-kv");
+        box.appendChild(node("label","",humanize(key)));
+        const content=node("div","");
+        if(key==="severity"||key==="confidence"||key==="priority"){
+          const badge=node("span","ma-response-badge "+String(value).toLowerCase(),value);
+          content.appendChild(badge);
+        }else content.textContent=String(value);
+        box.appendChild(content);parent.appendChild(box);
+      }
+      function addObjectCard(parent,obj,index,kind){
+        const card=node("article","ma-response-card");
+        const titleKey=kind==="hypotheses"?"cause":kind==="recommended_interventions"?"action":"activity";
+        const title=obj[titleKey]||obj.title||obj.name||`${humanize(kind)} ${index+1}`;
+        const top=node("div","ma-response-card-top");
+        top.appendChild(node("h4","",title));
+        const badgeValue=obj.confidence||obj.priority;
+        if(badgeValue)top.appendChild(node("span","ma-response-badge "+String(badgeValue).toLowerCase(),badgeValue));
+        card.appendChild(top);
+        Object.entries(obj).forEach(([k,v])=>{
+          if(k===titleKey||k==="title"||k==="name"||k==="confidence"||k==="priority"||v===null||v==="")return;
+          const p=node("p","");
+          const strong=node("strong","",humanize(k)+": ");
+          p.appendChild(strong);p.appendChild(document.createTextNode(formatValue(v)));card.appendChild(p);
+        });
+        parent.appendChild(card);
+      }
+      function renderResponse(n,response){
+        const target=document.getElementById(`maStageResponse${n}`);
+        if(!target)return;
+        clear(target);
+        if(!response||typeof response!=="object"||!Object.keys(response).length){
+          target.appendChild(node("p","ma-response-empty","No response generated yet. Generate this stage analysis when ready."));
+          return;
+        }
+        const cards=node("div","ma-response-cards");
+        const grid=node("div","ma-response-grid");
+        const consumed=new Set();
+        const cardArrays=new Set(n===3?["hypotheses"]:n===4?["recommended_interventions"]:n===5?["preventive_plan"]:[]);
+        const listArrays=new Set(
+          n===1?["observed_abnormalities","evidence_refs","evidence_gaps"]:
+          n===2?["functional_implications","reliability_implications","uncertainties"]:
+          n===3?["evidence_support","evidence_against_or_missing","diagnostic_checks"]:
+          n===4?["safety_controls","approval_requirements","do_not_proceed_if"]:
+          ["verification_checks","success_criteria","monitoring_recommendations","limitations"]
+        );
+        Object.entries(response).forEach(([key,value])=>{
+          if(value===null||value===undefined||value===""){consumed.add(key);return;}
+          if(cardArrays.has(key)&&Array.isArray(value)){
+            const section=addSection(cards,humanize(key));
+            value.forEach((obj,i)=>obj&&typeof obj==="object"?addObjectCard(section,obj,i,key):section.appendChild(node("p","",String(obj))));
+            consumed.add(key);
+          }else if(listArrays.has(key)&&Array.isArray(value)){
+            addList(cards,humanize(key),value);consumed.add(key);
+          }else if(Array.isArray(value)){
+            addList(cards,humanize(key),value);consumed.add(key);
+          }else if(typeof value==="object"){
+            const section=addSection(cards,humanize(key));
+            Object.entries(value).forEach(([subKey,subValue])=>addScalar(section,subKey,formatValue(subValue)));
+            consumed.add(key);
+          }else{
+            addScalar(grid,key,value);consumed.add(key);
+          }
+        });
+        if(grid.childElementCount){
+          const section=addSection(cards,n===2?"Overall assessment":"At a glance");
+          section.appendChild(grid);
+        }
+        if(cards.childElementCount)target.appendChild(cards);
+        else target.appendChild(node("p","ma-response-empty","The response was received but contained no displayable fields."));
+      }
+      let activeStage=1;
+      function showResponse(n,response){
+        renderResponse(n,response);
+        const state=document.getElementById(`maStageState${n}`);
+        if(state)state.textContent=response?"Response available":"Not generated";
+      }
+      Object.entries(responses).forEach(([n,v])=>showResponse(Number(n),v.response));
+      function showStage(n){
+        activeStage=Math.max(1,Math.min(5,n));
+        stages.forEach(sec=>sec.classList.toggle("ma-current",Number(sec.dataset.stage)===activeStage));
+        const current=document.getElementById("maStage"+activeStage);
+        if(current)current.scrollIntoView({behavior:"smooth",block:"start"});
+      }
+      function update(){
+        const count=accepted.size;
+        if(fill)fill.style.width=`${count/5*100}%`;
+        if(label)label.textContent=`${count} of 5 stages accepted`;
+        if(status)status.textContent=count===5?"Review journey complete · Proposed plan ready for human approval":`Guided review · ${count} stage${count===1?"":"s"} accepted`;
+        stages.forEach(sec=>{
+          const n=Number(sec.dataset.stage),locked=n>1&&!accepted.has(n-1);
+          sec.classList.toggle("ma-locked",locked);sec.setAttribute("aria-disabled",String(locked));
+          const accept=sec.querySelector(`[data-accept="${n}"]`);
+          if(accept){accept.disabled=locked||accepted.has(n)||!responses[String(n)];accept.textContent=accepted.has(n)?"Accepted ✓":`Accept stage ${n} →`;}
+          const gen=sec.querySelector(`[data-generate="${n}"]`);if(gen)gen.disabled=locked||accepted.has(n);
+          const next=sec.querySelector(`[data-next="${n}"]`);if(next)next.disabled=(n<5&&!accepted.has(n))||(n===5&&!accepted.has(5));
+          const fb=document.getElementById(`maFeedback${n}`);if(fb&&accepted.has(n))fb.classList.add("show");
+        });
+        journey.forEach(item=>{const n=Number(item.dataset.journey);item.classList.toggle("done",accepted.has(n));item.classList.toggle("active",!accepted.has(n)&&(n===1||accepted.has(n-1)));});
+      }
+      document.querySelectorAll("[data-generate]").forEach(btn=>btn.addEventListener("click",async()=>{
+        const n=Number(btn.dataset.generate),err=document.getElementById(`maStageError${n}`);
+        if(!incidentId||!investigationId){if(err)err.textContent="Missing incident/investigation context.";return;}
+        btn.disabled=true;btn.textContent="Generating…";if(err)err.textContent="";
+        try{
+          const res=await fetch(generateUrl,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({incident_id:incidentId,investigation_id:investigationId,stage_no:n})});
+          const data=await res.json();if(!res.ok)throw new Error(data.error||"Generation failed");
+          responses[String(n)]={response:data.response};showResponse(n,data.response);update();
+        }catch(e){if(err)err.textContent=e.message;}
+        finally{btn.disabled=false;btn.textContent="Regenerate structured response";update();}
+      }));
+      document.querySelectorAll("[data-accept]").forEach(btn=>btn.addEventListener("click",async()=>{
+        const n=Number(btn.dataset.accept),err=document.getElementById(`maStageError${n}`);
+        if(n>1&&!accepted.has(n-1))return;
+        btn.disabled=true;
+        try{
+          const res=await fetch(acceptUrl,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({incident_id:incidentId,investigation_id:investigationId,stage_no:n})});
+          const data=await res.json();if(!res.ok)throw new Error(data.error||"Could not persist acceptance");
+          accepted=new Set((data.accepted_stages||[]).map(Number));update();
+          if(n<5)document.getElementById(`maStage${n+1}`).scrollIntoView({behavior:"smooth",block:"start"});
+        }catch(e){if(err)err.textContent=e.message;btn.disabled=false;}
+      }));
+      document.querySelectorAll("[data-next]").forEach(b=>b.addEventListener("click",()=>{
+        const n=Number(b.dataset.next);
+        if(n<5&&accepted.has(n)){showStage(n+1);return;}
+        if(n===5&&accepted.has(5)){
+          const s=document.getElementById("maOverallStatus");
+          if(s)s.textContent="Review completed · 5 of 5 stages accepted";
+          const panel=document.getElementById("maCompletionPanel");
+          if(panel){panel.hidden=false;panel.scrollIntoView({behavior:"smooth",block:"center"});}
+          b.textContent="Review completed ✓";
+          b.disabled=true;
+        }
+      }));
+      update();
+      showStage(1);
+    })();
+  </script>
+</body>
+</html>
